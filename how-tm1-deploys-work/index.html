@@ -450,7 +450,7 @@
 
   <h3>How the pieces fit together</h3>
   <p><b>Several developers, one DEV.</b> Each person opens their own change set, and a save lands in that person's own set. One set is active per person at a time: close it to open another, and it can be reopened while it has never reached a server. Two people can work on the same DEV on different objects without touching each other's record.</p>
-  <p><b>One change set per deploy, on purpose.</b> A release carries one closed set and nothing else from DEV. That is what makes an approval mean something: the approver sees what ships, and only that ships. Two sets that touch the same object deploy in the order the changes were made, and the order check refuses anything else.</p>
+  <p><b>One change set per deploy, on purpose.</b> A release carries one closed set and nothing else from DEV. That is what makes an approval mean something: the approver sees what ships, and only that ships. Two sets that touch the same rule, process, cube, view or subset cannot both be in flight: Build release stops, names the other change set, and builds nothing, whichever of the two came first. You release them in the order the changes were made.</p>
   <p><b>Direct to PROD, or through TEST.</b> Both are supported. A small, well-understood change can go straight from DEV to PROD, with the same check, release, Review and approval. TEST exists for the changes where a rehearsal is worth the extra step: it is another target, with its own release and its own approval, and the same change set travels to both.</p>
   <p><b>After a deploy, re-clone TEST.</b> TEST is a rehearsal only while it is shaped like PROD. Once a set has gone through TEST and reached PROD, the cycle is closed, and TEST has to be rebuilt from PROD before the next one.</p>
   <p><b>Sync DEV when PROD's own changes start to matter.</b> A deploy never needs it: the release carries PROD's own copy of the data. It is for when you want to work with those changes on DEV, such as mapping accounts a load created overnight. It is admin only, it refuses while any change set is open, and it records itself in a set that can never be deployed.</p>
@@ -669,7 +669,7 @@
   <div class="sec-head"><span class="sec-num step">Step 2</span><h2 class="sec-title">Check PROD</h2></div>
   <nav class="pbar" aria-label="Where you are in the deploy process"><div class="pbar-row"><span class="pg"><span class="pg-l">Set up</span><a class="ps" href="#step-0" title="Step 0: Set up DEV and Git (once)">0</a></span><span class="pg"><span class="pg-l">Develop</span><a class="ps" href="#step-1" title="Step 1: Work in a change set">1</a></span><span class="pg"><span class="pg-l">Pre-deploy</span><a class="ps on" href="#step-2" title="Step 2: Check PROD" aria-current="step">2</a><a class="ps" href="#step-3" title="Step 3: Tests &amp; close">3</a><a class="ps" href="#step-4" title="Step 4: Build release">4</a><a class="ps" href="#step-5" title="Step 5: Review">5</a></span><span class="pg"><span class="pg-l">Deploy</span><a class="ps" href="#step-6" title="Step 6: Approve">6</a><a class="ps" href="#step-7" title="Step 7: Idle check again">7</a><a class="ps" href="#step-8" title="Step 8: Save Data and backup">8</a><a class="ps" href="#step-9" title="Step 9: Send">9</a><a class="ps" href="#step-10" title="Step 10: Verify and record">10</a></span><span class="pg"><span class="pg-l">After</span><a class="ps" href="#step-11" title="Step 11: If it goes wrong">11</a></span></div><p class="pbar-here">You are here: <b>step 2 of 11</b> · Pre-deploy · <b>Check PROD</b></p></nav>
 
-  <dl class="glance"><dt>What happens</dt><dd>The IDE checks PROD is quiet, and whether anyone changed PROD outside a deploy since the last one (drift).</dd><dt>Why</dt><dd>A pull replaces objects while TM1 is running. If a load is halfway through, it can fail or leave half-loaded data. And deploying on top of an unexplained PROD change would quietly overwrite it.</dd><dt>Can stop here</dt><dd>Something running: stops. A chore due within 30 minutes: asks Deploy anyway or Wait. Rules, TI, cube or chore steps changed on PROD: stops.</dd></dl>
+  <dl class="glance"><dt>What happens</dt><dd>The IDE checks PROD is quiet, and whether anyone changed PROD outside a deploy since the last one (drift).</dd><dt>Why</dt><dd>A pull replaces objects while TM1 is running. If a load is halfway through, it can fail or leave half-loaded data. And deploying on top of an unexplained PROD change would quietly overwrite it.</dd><dt>Can stop here</dt><dd>Something running: stops. A chore due within 30 minutes: asks Deploy anyway or Wait. A rule, process or cube structure changed on PROD: stops. A chore changed on PROD: kept, and named.</dd></dl>
   <p>Open the deploy from <b>Deploy → Ready to deploy</b>, choose the change set and the target, and start.</p>
   <figure class="shot"><img src="images/deploy-00-ready-to-ship.png" alt="Ready to deploy: the change sets that can be deployed, and the dialog to choose a target" loading="lazy"><figcaption>Ready to deploy: one change set, one target.</figcaption></figure>
   <p class="note-small" style="font-size:13.5px;color:var(--ink-faint);margin-top:-6px">Screenshots come from the lab pair and may show slightly older wording. The steps and the behaviour described here are the current ones.</p>
@@ -688,14 +688,14 @@
   <h3>Drift: has PROD changed outside a deploy?</h3>
   <p>Git holds two copies of PROD: <code>release-PROD</code>, what PROD last received, and <code>live-PROD</code>, a snapshot PROD pushes of itself right now. The difference between them is <b>drift</b>.</p>
   <figure class="fig">
-    <svg viewBox="0 0 720 240" role="img" aria-label="The last deployed release and the live-PROD snapshot are compared. Same: deploys go ahead. A rule, process, cube or chore step differs, or an object is missing on PROD: deploys pause. A view or subset differs: reported, never blocking. A change on an object this deploy does not write: ignored. A dimension this release carries: carried.">
+    <svg viewBox="0 0 720 240" role="img" aria-label="The last deployed release and the live-PROD snapshot are compared. Same: deploys go ahead. A rule, process or cube structure differs, or an object is missing on PROD: deploys pause. A chore that differs is kept, and named. A view or subset differs: reported, never blocking. A change on an object this deploy does not write: ignored. A dimension this release carries: carried.">
       <defs><marker id="f1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" style="fill:var(--ink-soft)"/></marker></defs>
       <rect x="10" y="30"  width="160" height="56" rx="7" class="node-indigo"/><text x="90" y="54" text-anchor="middle" class="svg-small">Last deployed</text><text x="90" y="71" text-anchor="middle" class="svg-tiny">release-PROD</text>
       <rect x="10" y="150" width="160" height="56" rx="7" class="node-plain"/><text x="90" y="174" text-anchor="middle" class="svg-small">PROD right now</text><text x="90" y="191" text-anchor="middle" class="svg-tiny">live-PROD</text>
       <rect x="220" y="88" width="110" height="60" rx="30" class="node-amber"/><text x="275" y="123" text-anchor="middle" class="svg-small">Compare</text>
       <path d="M170 58 L230 98" class="edge" marker-end="url(#f1)"/><path d="M170 178 L230 140" class="edge" marker-end="url(#f1)"/>
       <rect x="390" y="10"  width="320" height="46" rx="7" class="node-green"/><text x="550" y="30" text-anchor="middle" class="svg-small">Same</text><text x="550" y="46" text-anchor="middle" class="svg-green">deploys go ahead</text>
-      <rect x="390" y="66"  width="320" height="50" rx="7" class="node-red"/><text x="550" y="86" text-anchor="middle" class="svg-small">Rules, TI, cube or chore changed</text><text x="550" y="104" text-anchor="middle" class="svg-red">or an object missing: blocks</text>
+      <rect x="390" y="66"  width="320" height="50" rx="7" class="node-red"/><text x="550" y="86" text-anchor="middle" class="svg-small">Rule, TI, cube changed</text><text x="550" y="104" text-anchor="middle" class="svg-red">or an object missing: blocks</text>
       <rect x="390" y="126" width="320" height="46" rx="7" class="node-amber"/><text x="550" y="146" text-anchor="middle" class="svg-small">View or subset differs</text><text x="550" y="162" text-anchor="middle" class="svg-tiny">reported, never blocking</text>
       <rect x="390" y="182" width="320" height="50" rx="7" class="node-steel"/><text x="550" y="202" text-anchor="middle" class="svg-small">A dimension this release carries</text><text x="550" y="220" text-anchor="middle" class="svg-tiny">carried: doesn’t block</text>
       <path d="M330 110 L388 33" class="edge" marker-end="url(#f1)"/><path d="M330 115 L388 91" class="edge" marker-end="url(#f1)"/>
@@ -704,12 +704,13 @@
     <figcaption>Drift is measured against <b>what PROD last received</b>, never against DEV.</figcaption>
   </figure>
   <ul>
-    <li><b>Rules, processes, cube structure, chore steps changed, or an object missing:</b> deploys pause. The message names the object, what changed, and what to do — carry a rule back to DEV, redo a cube change on DEV, or copy the change across with Sync DEV (admin only, and only while DEV has no open change set). Nothing is reverted automatically: every automatic revert we tried opened a new way to lose work.</li>
+    <li><b>Rules, processes, cube structure, or an object missing:</b> deploys pause. The message names the object, what changed, and what to do — carry a rule back to DEV, redo a cube change on DEV, or copy the change across with Sync DEV (admin only, and only while DEV has no open change set). Nothing is reverted automatically.</li>
+    <li><b>A chore changed — its schedule or its steps:</b> the check names the chore and shows what it runs and when, before and after. It is kept: the release leaves the target's chore exactly as it is. It stops in two cases only. This change set changed the same chore, so there are two versions and someone has to choose. Or a step the target added runs a process this release deletes, which would leave the chore pointing at nothing.</li>
     <li><b>Views and subsets that differ:</b> reported, never blocking. A pull cannot touch them.</li>
     <li><b>A change on an object this deploy does not write:</b> ignored. The pull skips it, so the deploy cannot lose it.</li>
     <li><b>A dimension PROD added to</b> (the loaded GL code): allowed through <b>only if the release carries it</b> — which it will, because a release starts from PROD’s own copy (step 4).</li>
   </ul>
-  <div class="callout note"><p><b>What drift can’t see.</b> Attribute values aren’t in Git, so drift never sees them. The release reads them live instead (step 4).</p></div>
+  <div class="callout note"><p><b>Attributes are compared too, from their own branch.</b> TM1's Git export leaves attributes out, so the IDE writes each server's attribute lists and values to <code>attrs-&lt;server&gt;</code>. The check compares that with the attribute commit recorded at the last deploy, which is how a change made on the target can be told from one made on DEV. Nothing is ever pulled from that branch.</p></div>
 
 </section>
 
@@ -730,7 +731,7 @@
     <thead><tr><th>Kind</th><th>Input</th><th>Expected</th><th>Runs</th><th>Blocks?</th></tr></thead>
     <tbody>
       <tr><td><b>Logic</b></td><td>any data, or data the test writes itself</td><td>a relationship (a total minus the sum of its children is 0; every cube has a Default view) or an exact number worked out by hand</td><td>at close on DEV; on PROD after every deploy (step 10), the ones that need no test data</td><td><b>yes</b></td></tr>
-            <tr><td><b>Quality</b></td><td>whatever is in the model</td><td>a threshold or range</td><td>on a schedule, in Model health; never in a deploy, never on PROD</td><td>no, it warns the data owner</td></tr>
+            <tr><td><b>Quality</b></td><td>whatever is in the model</td><td>a threshold or range</td><td>in Model health, against a target (TEST or PROD); never in a deploy, never on DEV</td><td>no, it warns the data owner</td></tr>
     </tbody>
   </table></div>
   <p>The rule that keeps them apart: <b>if you can’t state it without a number that depends on today’s data, it isn’t a gate.</b></p>
@@ -743,7 +744,7 @@
   </ul>
   <div class="callout note"><p><b>Where the lab model is now.</b> 36 logic checks and 25 quality checks. On DEV a close runs the 36 and stops on 3 — three real calculation bugs, still open. The 25 quality checks do not run in a deploy. On PROD the close leaves 6: the ones that need no test data, and all 6 pass.</p></div>
   <div class="ex"><p>The change set carries one logic check that uses the fixture: put Actual 100 and Budget 80 on a test account in the <code>Test</code> version, expect Variance 20. Plus a check that needs no data: Variance at Total Accounts equals the sum of its children. Both pass, the change set closes, and DEV is pushed to <code>dev</code>.</p></div>
-  <figure class="shot"><img src="images/deploy-03-tests-and-close.png" alt="Tests &amp; close" loading="lazy"></figure>
+  <figure class="shot"><img src="images/deploy-02-tests-and-close.png" alt="Tests &amp; close" loading="lazy"></figure>
 
 </section>
 
@@ -752,7 +753,7 @@
   <div class="sec-head"><span class="sec-num step">Step 4</span><h2 class="sec-title">Build release</h2></div>
   <nav class="pbar" aria-label="Where you are in the deploy process"><div class="pbar-row"><span class="pg"><span class="pg-l">Set up</span><a class="ps" href="#step-0" title="Step 0: Set up DEV and Git (once)">0</a></span><span class="pg"><span class="pg-l">Develop</span><a class="ps" href="#step-1" title="Step 1: Work in a change set">1</a></span><span class="pg"><span class="pg-l">Pre-deploy</span><a class="ps" href="#step-2" title="Step 2: Check PROD">2</a><a class="ps" href="#step-3" title="Step 3: Tests &amp; close">3</a><a class="ps on" href="#step-4" title="Step 4: Build release" aria-current="step">4</a><a class="ps" href="#step-5" title="Step 5: Review">5</a></span><span class="pg"><span class="pg-l">Deploy</span><a class="ps" href="#step-6" title="Step 6: Approve">6</a><a class="ps" href="#step-7" title="Step 7: Idle check again">7</a><a class="ps" href="#step-8" title="Step 8: Save Data and backup">8</a><a class="ps" href="#step-9" title="Step 9: Send">9</a><a class="ps" href="#step-10" title="Step 10: Verify and record">10</a></span><span class="pg"><span class="pg-l">After</span><a class="ps" href="#step-11" title="Step 11: If it goes wrong">11</a></span></div><p class="pbar-here">You are here: <b>step 4 of 11</b> · Pre-deploy · <b>Build release</b></p></nav>
 
-  <dl class="glance"><dt>What happens</dt><dd>The IDE builds the release on the <code>release-PROD</code> branch. For a dimension or a chore schedule it starts from <b>PROD’s own copy</b> and applies only this change set’s recorded edits. For everything else it takes the object’s files from DEV’s commit.</dd><dt>Why</dt><dd>Two things at once: only this change set ships, so another person’s half-finished work stays behind; and PROD’s own work is already in the release, so the pull has nothing of PROD’s to undo.</dd><dt>Can stop here</dt><dd>An older change set touched the same object and isn’t deployed yet. A newer change to the same object is already on PROD. A file carried along has changes nobody recorded.</dd></dl>
+  <dl class="glance"><dt>What happens</dt><dd>The IDE builds the release on the <code>release-PROD</code> branch. For data objects — dimensions, hierarchies, subsets, views, chores — it starts from <b>PROD’s own copy</b> and applies only this change set’s recorded edits. Code — rules, processes, cube structure — comes from DEV’s commit.</dd><dt>Why</dt><dd>Two things at once: only this change set ships, so another person’s half-finished work stays behind; and PROD’s own work is already in the release, so the pull has nothing of PROD’s to undo.</dd><dt>Can stop here</dt><dd>An older change set touched the same object and isn’t deployed yet. A newer change to the same object is already on PROD. A file carried along has changes nobody recorded.</dd></dl>
   <p>A release also carries what an object can’t work without: a subset carries its dimension’s hierarchy file, a view its cube’s file, an MDX view its query text.</p>
   <p>What comes from where is worth knowing, because it explains why a deploy does not need DEV to hold PROD’s changes:</p>
   <div class="tablewrap"><table>
@@ -761,7 +762,7 @@
       <tr><td><b>Dimension</b></td><td>PROD’s copy, live</td><td>This change set’s recorded element adds, edits, moves and deletes</td></tr>
       <tr><td><b>Chore schedule</b></td><td>PROD’s copy, live</td><td>This change set’s recorded schedule change; the on/off switch stays PROD’s</td></tr>
       <tr><td><b>Rules, process, cube, view, subset</b></td><td>DEV’s file at the close commit</td><td>Nothing — the file is the change</td></tr>
-      <tr><td><b>Attribute values</b></td><td>Read live from PROD</td><td>Only the values this change set recorded, for attributes allowed to travel</td></tr>
+      <tr><td><b>Attribute values</b></td><td>Read live from PROD</td><td>Only the values this change set recorded, from an IDE edit or a TI run</td></tr>
     </tbody>
   </table></div>
   <h3>Order across change sets</h3>
@@ -786,7 +787,7 @@
   <p>The order comes from the change log: for each object, when each change set last changed it. Close dates aren’t used, because a set can be closed long after the edit that matters. A change set that turns out to change nothing is recorded “nothing to deploy, done”, so it doesn’t hold up the sets behind it.</p>
   <p>Anything DEV changed that this release won’t carry is listed by name, with an option to include it.</p>
   <div class="ex"><p>The release holds two objects: the Finance cube’s rule file and the Account dimension. The Account dimension is PROD’s copy — so it already contains GL 4105 — with the twelve <code>Account Group</code> values from the change set written over it. Another developer’s open work on a Sales process is listed on the same screen as “on DEV, but not sent” and does not ship.</p></div>
-  <figure class="shot"><img src="images/deploy-04-build-release.png" alt="Build release" loading="lazy"></figure>
+  <figure class="shot"><img src="images/deploy-03-build-release.png" alt="Build release" loading="lazy"></figure>
 
 </section>
 
@@ -826,7 +827,7 @@
   <p><b>The quiet one:</b> giving a leaf element children. TM1 turns it into a consolidation and clears every value stored against it, with no warning of its own. Review makes that warning.</p>
   <div class="callout key"><p><b>Belt and braces.</b> A removal is decided twice: when the delete is recorded in the change set, and again here, against PROD as it is at this moment. Nothing is removed on the strength of an old decision.</p></div>
   <div class="ex"><p>Review: <i>replace dimension Account</i> (it starts from PROD’s copy, so 4105 is in it), <i>change rules Finance</i>. <b>Deletes: nothing.</b> No type changes, so there is nothing to confirm beyond the release itself.</p></div>
-  <figure class="shot"><img src="images/deploy-05-review-removes-elements.png" alt="Review: this deploy removes 4,798 elements in 2 dimensions" loading="lazy"><figcaption>From the worked example (step 11): every element named and counted before anything is sent.</figcaption></figure>
+  <figure class="shot"><img src="images/deploy-04-review-removes-elements.png" alt="Review: this deploy removes 4,798 elements in 2 dimensions" loading="lazy"><figcaption>From the worked example (step 11): every element named and counted before anything is sent.</figcaption></figure>
 
 </section>
 
@@ -841,7 +842,7 @@
     <li><b>The backup is not optional, and it is not a time you type.</b> It runs in <a href="#step-8">step 8</a> and a failure stops everything, so approving the release is approving the backup that goes with it.</li>
     <li><b>Recovery</b> is a restore from the backup this deploy takes, not an undo of the release. The steps are in <a href="#step-11">step 11</a>.</li>
   </ul>
-  <figure class="shot"><img src="images/deploy-06-send-approve-backup.png" alt="Deploy: approve sending the change set and record when PROD was last backed up" loading="lazy"></figure>
+  <figure class="shot"><img src="images/deploy-07-send-approve-backup.png" alt="Deploy: approve sending the change set and record when PROD was last backed up" loading="lazy"></figure>
 
 </section>
 
@@ -870,7 +871,7 @@
       <rect x="10"  y="28" width="125" height="56" rx="7" class="node-plain"/><text x="72"  y="52" text-anchor="middle" class="svg-small">Deploy lock</text><text x="72"  y="69" text-anchor="middle" class="svg-tiny">one at a time</text>
       <rect x="155" y="28" width="125" height="56" rx="7" class="node-plain"/><text x="217" y="52" text-anchor="middle" class="svg-small">Idle again?</text><text x="217" y="69" text-anchor="middle" class="svg-tiny">second check</text>
       <rect x="300" y="28" width="125" height="56" rx="7" class="node-plain"/><text x="362" y="52" text-anchor="middle" class="svg-small">Save Data</text><text x="362" y="69" text-anchor="middle" class="svg-tiny">on PROD</text>
-      <rect x="445" y="28" width="125" height="56" rx="7" class="node-plain"/><text x="507" y="52" text-anchor="middle" class="svg-small">Backup</text><text x="507" y="69" text-anchor="middle" class="svg-tiny">process or time</text>
+      <rect x="445" y="28" width="125" height="56" rx="7" class="node-plain"/><text x="507" y="52" text-anchor="middle" class="svg-small">Backup</text><text x="507" y="69" text-anchor="middle" class="svg-tiny">}IDE.Backup or the site's</text>
       <rect x="590" y="28" width="120" height="56" rx="7" class="node-plain"/><text x="650" y="52" text-anchor="middle" class="svg-small">Note chore</text><text x="650" y="69" text-anchor="middle" class="svg-tiny">on/off flags</text>
       <path d="M135 56 L153 56" class="edge" marker-end="url(#q1)"/><path d="M280 56 L298 56" class="edge" marker-end="url(#q1)"/><path d="M425 56 L443 56" class="edge" marker-end="url(#q1)"/><path d="M570 56 L588 56" class="edge" marker-end="url(#q1)"/>
       <path d="M217 84 L217 102" class="edge-red" marker-end="url(#q1r)"/><path d="M362 84 L362 102" class="edge-red" marker-end="url(#q1r)"/><path d="M507 84 L507 102" class="edge-red" marker-end="url(#q1r)"/>
@@ -916,8 +917,9 @@
     <li><b>The pull.</b> Every object in the release is made identical to the release’s copy.</li>
     <li><b>Put the chore switches back</b> as PROD had them. DEV’s chores are kept off so they never run on DEV; the switch on PROD is PROD’s decision, not the release’s.</li>
     <li><b>Subsets, then views,</b> from the release’s files.</li>
-    <li><b>Attribute values,</b> only for attributes the release recorded as able to travel.</li>
+    <li><b>Attribute values,</b> only the values this change set recorded.</li>
     <li><b>Deletes,</b> in a safe order: views, subsets, chores, processes, cubes, then dimensions. A chore goes before the process it runs. A delete TM1 refuses is a <b>failure</b>, never a quiet skip; an object already gone counts as done.</li>
+    <li><b>Reprocess the feeders</b> on PROD for every cube whose rules this release changed. A rule can be right and still calculate nothing if its feeder was not rebuilt; the report gives the time per cube.</li>
   </ol>
   <div class="ex"><p>The pull replaces the Finance rules and the Account dimension. Account arrives with 4105, because the release carried it. The twelve <code>Account Group</code> values are written. <i>Load Actuals</i> is switched back on, as PROD had it.</p></div>
 
@@ -928,10 +930,10 @@
   <div class="sec-head"><span class="sec-num step">Step 10</span><h2 class="sec-title">Verify and record</h2></div>
   <nav class="pbar" aria-label="Where you are in the deploy process"><div class="pbar-row"><span class="pg"><span class="pg-l">Set up</span><a class="ps" href="#step-0" title="Step 0: Set up DEV and Git (once)">0</a></span><span class="pg"><span class="pg-l">Develop</span><a class="ps" href="#step-1" title="Step 1: Work in a change set">1</a></span><span class="pg"><span class="pg-l">Pre-deploy</span><a class="ps" href="#step-2" title="Step 2: Check PROD">2</a><a class="ps" href="#step-3" title="Step 3: Tests &amp; close">3</a><a class="ps" href="#step-4" title="Step 4: Build release">4</a><a class="ps" href="#step-5" title="Step 5: Review">5</a></span><span class="pg"><span class="pg-l">Deploy</span><a class="ps" href="#step-6" title="Step 6: Approve">6</a><a class="ps" href="#step-7" title="Step 7: Idle check again">7</a><a class="ps" href="#step-8" title="Step 8: Save Data and backup">8</a><a class="ps" href="#step-9" title="Step 9: Send">9</a><a class="ps on" href="#step-10" title="Step 10: Verify and record" aria-current="step">10</a></span><span class="pg"><span class="pg-l">After</span><a class="ps" href="#step-11" title="Step 11: If it goes wrong">11</a></span></div><p class="pbar-here">You are here: <b>step 10 of 11</b> · Deploy · <b>Verify and record</b></p></nav>
 
-  <dl class="glance"><dt>What happens</dt><dd>The IDE checks each object landed, that PROD now matches what it was given, and runs the logic checks that need no test data (six of them). The deploy record is written into PROD’s model.</dd><dt>Why</dt><dd>A deploy that “finished” isn’t the same as one that worked. And the record is what audit, the next drift check and and a restore all rely on.</dd><dt>Can stop here</dt><dd>An object missing, or one of those checks failing, is reported: “deployed, but the model no longer computes correctly”.</dd></dl>
-  <figure class="shot"><img src="images/deploy-07-done.png" alt="Done: PROD is up to date, checks passed, data saved, backup time, no drift" loading="lazy"></figure>
+  <dl class="glance"><dt>What happens</dt><dd>The IDE checks each object landed, that PROD now matches what it was given, and runs the logic checks that need no test data. It also runs DEV's own checks against PROD, so the numbers a developer proved on DEV are proven where it now runs. The deploy record is written into PROD’s model.</dd><dt>Why</dt><dd>A deploy that “finished” isn’t the same as one that worked. And the record is what audit, the next drift check and and a restore all rely on.</dd><dt>Can stop here</dt><dd>An object missing, or one of those checks failing, is reported: “deployed, but the model no longer computes correctly”.</dd></dl>
+  <figure class="shot"><img src="images/deploy-08-done.png" alt="Done: PROD is up to date, checks passed, data saved, backup time, no drift" loading="lazy"></figure>
   <p><b>Details</b> opens the deploy report: who approved it, what shipped, the checks, drift, and every element removed. The same record is kept in PROD’s model under <code>Applications/Governance</code>, so any copy of the IDE pointed at PROD sees the same history.</p>
-  <figure class="shot"><img src="images/deploy-08-report.png" alt="Deploy report: approved by, change set, commits, what shipped, checks, drift and elements removed" loading="lazy"></figure>
+  <figure class="shot"><img src="images/deploy-09-report.png" alt="Deploy report: approved by, change set, commits, what shipped, checks, drift and elements removed" loading="lazy"></figure>
   <div class="ex"><p>Checks pass; drift is clear. On PROD, 4105 is still there with its 3,200, Variance calculates, and the next hourly load runs as normal.</p></div>
 
 <h3>It is not finished until someone signs it off</h3>
@@ -1025,7 +1027,7 @@
   <div class="tablewrap"><table>
     <thead><tr><th>Set-up</th><th>How it works</th><th>Status</th></tr></thead>
     <tbody>
-      <tr><td><b>One shared DEV, one shared IDE</b> on a server</td><td>Each person signs in as themselves and gets their own change set. If two open change sets touch the same object, the IDE warns at close and deploy.</td><td>Built. Suits a small team.</td></tr>
+      <tr><td><b>One shared DEV, one shared IDE</b> on a server</td><td>Each person signs in as themselves and gets their own change set. If two change sets touch the same rule, process, cube, view or subset, Build release stops and names the other set, in either direction.</td><td>Built. Suits a small team.</td></tr>
       <tr><td><b>One shared DEV, an IDE each</b> on their laptops</td><td>Works, but open change sets are kept by each IDE, so the overlap warning can’t see the other person’s open work. Closed change sets and deploy records are in the model, so everyone sees those.</td><td>Works, with that gap.</td></tr>
       <tr><td><b>A DEV server each</b></td><td>Each person builds their own DEV from the repository. The cleanest isolation; it needs a way to bring work together before PROD.</td><td>Designed, not built.</td></tr>
     </tbody>
@@ -1143,7 +1145,7 @@
   <div class="tablewrap"><table>
     <thead><tr><th>TM1 Git doesn’t…</th><th>So…</th></tr></thead>
     <tbody>
-      <tr><td>carry attribute values</td><td>The deploy writes them itself, and only for attributes an admin has confirmed should travel.</td></tr>
+      <tr><td>carry attribute values</td><td>The deploy writes them itself, and only the values the change set recorded.</td></tr>
       <tr><td>delete anything</td><td>The deploy runs the change set’s deletes itself, in dependency order, after the pull.</td></tr>
       <tr><td>notice when PROD has been changed by hand</td><td>The deploy keeps a second copy of PROD in Git and compares the two (drift, step 2).</td></tr>
       <tr><td>ship one change set: a pull takes the whole branch</td><td>Each release is built on its own branch, from the target’s own copy plus exactly one change set.</td></tr>
@@ -1172,7 +1174,7 @@
     <li>an operator switches a chore off for month-end.</li>
   </ul>
   <h3>But some things must only change on DEV</h3>
-  <p><b>Rules, TI processes, cube structure and chore steps</b> are code. They go through DEV, a change set, tests and approval, every time. Three reasons:</p>
+  <p><b>Rules, TI processes and cube structure</b> are code. They go through DEV, a change set, tests and approval, every time. A chore is different: its schedule and steps are kept exactly as the target has them, because a target-only chore is an operational decision, not a change to the model. Three reasons code is different:</p>
   <ul>
     <li><b>They can’t be merged.</b> TM1 Git replaces a rule file or a process whole. If the same rule was edited on PROD and on DEV, one edit simply wins.</li>
     <li><b>They need testing.</b> A rule typed into PROD has had no tests, no review, no approval, and leaves no change-set record.</li>
@@ -1197,7 +1199,7 @@
     </svg>
     <figcaption>The release still replaces PROD’s dimension, but <b>with a copy that starts as PROD’s own</b> and holds only this change set’s edits.</figcaption>
   </figure>
-  <p><b>What a replacement costs:</b> the values and attribute values on elements that survive are untouched — including ones the target's own load created, because the release carries the target's copy. Only the values of removed elements go. Attribute values travel separately, and only for attributes allowed to travel.</p>
+  <p><b>What a replacement costs:</b> the values and attribute values on elements that survive are untouched — including ones the target's own load created, because the release carries the target's copy. Only the values of removed elements go. Attribute values travel separately, and only the ones this change set recorded.</p>
   <h3>What we do instead: start from PROD’s own copy</h3>
   <p>When a change set touches a dimension, the release for that dimension is <b>PROD’s own copy, with only this change set’s recorded edits applied</b>. Add a consolidation on DEV and it appears in a copy that already holds GL 4105. Delete a cost centre on DEV and the deletion is applied, because it is written in the change log as a delete.</p>
   <p>That is what removes the guesswork. The old design had to compare three copies to work out whether an element missing from DEV had been added by PROD or removed by DEV. The change log answers that directly: <b>everything DEV did is recorded; nothing PROD did is.</b></p>
@@ -1275,14 +1277,14 @@
     <li><b>Changes made outside the change log aren’t ordered.</b> An edit in Planning Analytics Workspace, or by a process that filled an object with a name built at run time, shows up later as a difference rather than an order conflict. A TI run on DEV inside a change set is captured, including the elements, hierarchies, subsets, views and objects it creates, so it is recorded and ordered like any other change.</li>
     <li><b>The idle check is a snapshot</b> (step 7).</li>
     <li><b>The backup is only as good as the backup process.</b> The IDE runs <code>}IDE.Backup</code> by default, which zips the data folder and fails loudly if the archive is missing. A site that sets its own process takes on that risk itself.</li>
-    <li><b>Attributes aren’t in Git,</b> so they can’t be diffed from a commit. The release reads them live from PROD, and only the values this change set recorded are written.</li>
+    <li><b>Attributes are not in TM1's Git export.</b> The IDE keeps its own copy in <code>attrs-&lt;server&gt;</code>, which is what the check compares and what tells the target's changes from DEV's. Only the values this change set recorded are ever written.</li>
     <li><b>Cube data doesn’t move.</b> A deploy carries model objects and the attribute values the change set recorded, nothing else.</li>
     <li><b>It depends on how IBM’s Git behaves.</b> A TM1 update could change it; the permanent tests are what would catch that.</li>
     <li><b>TEST proves something only if it was re-cloned from PROD first.</b> A TEST server that has already taken a release is no longer PROD-shaped, so the next change tested on it is being tested on top of the last one.</li>
     <li><b>Some things deploy on their own path:</b> Lens screens have their own governed deploy. Catch-up, which used to bring a whole server level in one release, was removed; a target is brought level by releasing its change sets in order.</li>
   </ul>
   <div class="callout note"><p><b>How we tested this.</b> On a TM1 v11 DEV + PROD lab pair, with throwaway objects for every probe and full deploys of a lab model. The ideas don’t depend on a particular tool: anything that keeps a change log and talks to the TM1 REST API can apply them. The working version is in the open-source <a href="https://github.com/falconbi/tm1_ide">TM1 IDE</a>.</p></div>
-  <div class="callout note"><p><b>What changed in this revision.</b> The deploy used to begin with a <i>Refresh</i> step that copied PROD’s own changes into DEV before building. It is gone: a release now starts from PROD’s own copy, so PROD’s work is in it already. Everything after that point is numbered one lower than before — there are eleven steps, 1 to 11, not twelve.</p></div>
+  <div class="callout note"><p><b>What changed in this revision.</b> The deploy used to begin with a <i>Refresh</i> step that copied PROD’s own changes into DEV before building. It is gone: a release now starts from PROD’s own copy, so PROD’s work is in it already. Everything after that point is numbered one lower than before — the steps run 0 to 11.</p></div>
   <div class="callout key"><p><b>Related:</b> <a href="../governed-tm1-deploys/">Governed TM1 deploys</a> (why releases ship one change set) · <a href="../deploying-lenses/">Deploying Lenses</a></p></div>
 
 </section>
