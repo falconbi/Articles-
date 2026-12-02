@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Big Server? Rethinking TM1 Architecture in the Age of v12 and AI</title>
+<meta name="description" content="A discussion, not a recommendation: one TM1 server per module, each self-contained, linked by simple contracts. Why TM1 has been one server, what v12 and AI change, how it could work, and the pros and cons.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="falconbi.css">
+<style>
+  :root{
+    --ink:#1c1917;
+    --ink-soft:#57534e;
+    --ink-faint:#a8a29e;
+    --paper:#fafaf9;
+    --panel:#ffffff;
+    --rule:#e7e5e4;
+    --rule-soft:#f5f5f4;
+    --steel:#0f766e;
+    --steel-light:#f0fdfa;
+    --green:#166534;
+    --green-light:#f0fdf4;
+    --red:#991b1b;
+    --red-light:#fee2e2;
+    --maxw:860px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.62;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px}
+
+  .masthead{border-bottom:1px solid var(--rule);background:linear-gradient(180deg,#ffffff 0%, var(--paper) 100%)}
+  .masthead .wrap{padding-top:78px;padding-bottom:52px}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--steel);font-weight:500;margin:0 0 22px;display:flex;align-items:center;gap:12px}
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--rule)}
+  h1.title{font-family:'DM Sans',system-ui,sans-serif;font-weight:600;font-size:clamp(2.1rem,5.4vw,3.3rem);line-height:1.08;letter-spacing:-.012em;margin:0 0 22px;color:var(--ink)}
+  h1.title .accent{color:var(--steel)}
+  .standfirst{font-size:1.18rem;line-height:1.55;color:var(--ink-soft);max-width:64ch;margin:0 0 30px}
+  .meta-row{display:flex;flex-wrap:wrap;gap:10px 26px;font-size:13.5px;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;padding-top:8px;border-top:1px solid var(--rule-soft)}
+  .meta-row b{color:var(--ink-soft);font-weight:500}
+
+  nav.toc{border-bottom:1px solid var(--rule);background:var(--panel);position:static;top:auto}
+  nav.toc .wrap{padding-top:34px;padding-bottom:34px}
+  nav.toc h2{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;margin:0 0 18px}
+  nav.toc ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 28px;counter-reset:toc}
+  nav.toc li{counter-increment:toc}
+  nav.toc a{display:flex;gap:12px;align-items:baseline;text-decoration:none;color:var(--ink-soft);padding:7px 4px;border-radius:4px;transition:color .15s,background .15s}
+  nav.toc a::before{content:counter(toc,decimal-leading-zero);font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--steel);flex:none;width:2ch}
+  nav.toc a:hover{color:var(--steel);background:var(--steel-light)}
+
+  main .wrap{padding-top:8px;padding-bottom:8px}
+  section{padding:44px 0;border-bottom:1px solid var(--rule-soft)}
+  section:last-of-type{border-bottom:none}
+  .sec-head{display:flex;gap:18px;align-items:baseline;margin:0 0 18px}
+  .sec-num{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:var(--steel);flex:none;padding-top:5px}
+  h2.sec-title{font-family:'DM Sans',system-ui,sans-serif;font-weight:600;font-size:clamp(1.5rem,3.4vw,2rem);line-height:1.15;letter-spacing:-.01em;margin:0;color:var(--ink)}
+  p{margin:0 0 16px}
+  strong,b{font-weight:600;color:var(--ink)}
+  code{font-family:'IBM Plex Mono',monospace;font-size:.88em;background:#f1f0ec;padding:.1em .38em;border-radius:4px;color:#3a4750}
+  a{color:var(--steel)}
+  ul,ol{margin:0 0 16px;padding-left:1.3em}
+  li{margin:6px 0}
+  li::marker{color:var(--steel)}
+
+  .tablewrap{overflow-x:auto;margin:22px 0}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--rule);vertical-align:top;width:50%}
+  thead th{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;border-bottom:1.5px solid var(--ink-soft)}
+  tbody tr:hover{background:#f6f7f8}
+
+  .fig{margin:26px 0;text-align:center}
+  .fig svg{max-width:100%;height:auto}
+  figcaption{font-size:13px;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;letter-spacing:.02em;margin-top:12px;text-align:center}
+  .svg-title{font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;fill:var(--ink)}
+  .svg-label{font-family:'DM Sans',sans-serif;font-size:13px;fill:var(--ink)}
+  .svg-name{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;fill:var(--ink)}
+  .svg-sub{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:var(--ink-soft)}
+  .node-steel{fill:var(--steel-light);stroke:var(--steel);stroke-width:1.5}
+  .node-red{fill:var(--red-light);stroke:var(--red);stroke-width:1.5}
+  .node-plain{fill:#fff;stroke:var(--ink-soft);stroke-width:1.2}
+  .box-dash{fill:none;stroke:var(--ink-faint);stroke-width:1.2;stroke-dasharray:5 4}
+  .edge{stroke:var(--ink-soft);stroke-width:1.3;fill:none}
+  .edge-dash{stroke:var(--ink-faint);stroke-width:1.3;fill:none;stroke-dasharray:5 4}
+
+  .callout{border-radius:6px;padding:16px 20px;margin:22px 0;font-size:15.5px;border:1px solid var(--rule);border-left:4px solid var(--ink-soft);background:var(--panel)}
+  .callout.note{background:var(--steel-light);border-color:#cfe0ee;border-left-color:var(--steel)}
+  .callout.note b{color:var(--steel)}
+  .callout p{margin:0}
+
+  @media (max-width:620px){
+    body{font-size:16px}
+    .sec-head{gap:12px}
+    nav.toc ol{grid-template-columns:1fr}
+    .masthead .wrap{padding-top:54px;padding-bottom:40px}
+  }
+</style>
+</head>
+
+<body>
+
+<header class="topbar">
+  <a href="https://falconbi.github.io/articles/" class="brand">
+    <img src="favicon.png" class="brand-eagle" alt="FalconBI">
+    <span class="brand-word">falcon<b>bi</b></span>
+  </a>
+  <div class="topbar-right"><span class="kicker">Architecture &nbsp;·&nbsp; IBM Planning Analytics</span>
+    <a href="https://falconbi.github.io/articles/">&larr; articles</a></div>
+</header>
+
+<header class="masthead">
+  <div class="wrap">
+    <p class="eyebrow">Architecture &nbsp;·&nbsp; Discussion</p>
+    <h1 class="title">One Big Server?<br>Rethinking <span class="accent">TM1 architecture</span></h1>
+    <p class="standfirst">A TM1 model is traditionally one server holding every cube. This piece looks at an alternative: one server per module, each self-contained, linked by simple contracts. It is a discussion, not a recommendation.</p>
+    <div class="meta-row">
+      <span><b>Scope</b> TM1 v11 and v12</span>
+      <span><b>Status</b> Published December 2026</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#s1">Why TM1 is one server</a></li>
+      <li><a href="#s2">What has changed</a></li>
+      <li><a href="#s3">How it could work</a></li>
+      <li><a href="#s4">Pros and cons</a></li>
+      <li><a href="#s5">Where this lands</a></li>
+    </ol>
+  </div>
+</nav>
+
+<main>
+<div class="wrap">
+
+<figure class="fig">
+  <svg viewBox="0 0 760 348" role="img" aria-label="One server today, or a hub and modules linked by contracts">
+    <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#57534e"/></marker></defs>
+    <text x="24" y="28" class="svg-title">One server today, or a hub and modules linked by contracts</text>
+    <text x="24" y="60" class="svg-name">Today: one server</text>
+    <text x="408" y="60" class="svg-name">Option: hub and modules</text>
+    <rect x="24" y="72" width="328" height="224" rx="8" class="box-dash"/>
+    <rect x="48" y="112" width="120" height="36" rx="8" class="node-plain"/><text x="108" y="134" text-anchor="middle" class="svg-label">Employee Plan</text>
+    <rect x="208" y="112" width="120" height="36" rx="8" class="node-plain"/><text x="268" y="134" text-anchor="middle" class="svg-label">Workforce Cost</text>
+    <rect x="48" y="176" width="120" height="36" rx="8" class="node-plain"/><text x="108" y="198" text-anchor="middle" class="svg-label">Opex</text>
+    <rect x="208" y="176" width="120" height="36" rx="8" class="node-plain"/><text x="268" y="198" text-anchor="middle" class="svg-label">P&amp;L</text>
+    <rect x="128" y="244" width="120" height="36" rx="8" class="node-plain"/><text x="188" y="266" text-anchor="middle" class="svg-label">Allocation</text>
+    <g class="edge"><path d="M168 130H208"/><path d="M168 194H208"/><path d="M108 148V176"/><path d="M268 148V176"/><path d="M168 148L208 176"/><path d="M208 148L168 176"/><path d="M108 212L150 244"/><path d="M268 212L226 244"/></g>
+    <text x="188" y="324" text-anchor="middle" class="svg-sub">Any rule can DB() into any cube</text>
+    <rect x="462" y="72" width="220" height="56" rx="8" class="node-steel"/>
+    <text x="572" y="96" text-anchor="middle" class="svg-name">Hub server</text>
+    <text x="572" y="113" text-anchor="middle" class="svg-sub">Dims, attributes, assumptions</text>
+    <g class="edge-dash"><path d="M572 128L458 198" marker-end="url(#a1)"/><path d="M572 128V198" marker-end="url(#a1)"/><path d="M572 128L686 198" marker-end="url(#a1)"/></g>
+    <rect x="408" y="200" width="96" height="44" rx="8" class="node-plain"/><text x="456" y="226" text-anchor="middle" class="svg-label">Workforce</text>
+    <rect x="524" y="200" width="96" height="44" rx="8" class="node-plain"/><text x="572" y="226" text-anchor="middle" class="svg-label">Allocation</text>
+    <rect x="640" y="200" width="96" height="44" rx="8" class="node-plain"/><text x="688" y="226" text-anchor="middle" class="svg-label">Finance</text>
+    <g class="edge"><path d="M456 244V272H688V246" marker-end="url(#a1)"/><path d="M620 222H638" marker-end="url(#a1)"/></g>
+    <text x="572" y="290" text-anchor="middle" class="svg-sub">contract</text>
+    <text x="572" y="324" text-anchor="middle" class="svg-sub">Data crosses only through contracts</text>
+  </svg>
+</figure>
+
+<section id="s1">
+  <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Why TM1 is one server</h2></div>
+  <ul>
+    <li><b>Live links.</b> Any rule can <code>DB()</code> into any cube, so a change flows everywhere at once.</li>
+    <li><b>Admin effort.</b> In v11, every server was its own service, config, port, backup and restart.</li>
+    <li><b>Licensing.</b> A belief that more servers cost more.</li>
+  </ul>
+</section>
+
+<section id="s2">
+  <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">What has changed</h2></div>
+  <ul>
+    <li><b>TM1 v12 runs many servers easily.</b> IBM calls each one a database. They sit behind one endpoint, and each can be scaled, backed up and restored on its own.</li>
+    <li><b>Licensing is by capacity, not per server.</b> Five small servers cost about the same as one large one with the same total cores or memory.</li>
+    <li><b>AI makes the links cheap to build.</b> The syncs and checks between modules follow a pattern, which AI builds quickly from a written contract.</li>
+  </ul>
+</section>
+
+<section id="s3">
+  <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">How it could work</h2></div>
+  <p>Each module runs on its own TM1 server. A hub server holds the shared dimensions, attributes and assumptions, and publishes them to the others. Data moves between modules only through a contract that maps every dimension. The receiving server lands it in one cube per link, with a Staging slot and a Published slot. Working cubes read only Published.</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 760 412" role="img" aria-label="Working cubes read only the Published slot">
+      <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#57534e"/></marker></defs>
+      <text x="24" y="28" class="svg-title">Working cubes read only the Published slot</text>
+      <rect x="24" y="56" width="200" height="304" rx="8" class="box-dash"/>
+      <text x="124" y="80" text-anchor="middle" class="svg-name">Workforce server</text>
+      <rect x="40" y="100" width="168" height="44" rx="8" class="node-plain"/><text x="124" y="126" text-anchor="middle" class="svg-label">Employee Plan</text>
+      <rect x="40" y="180" width="168" height="44" rx="8" class="node-plain"/><text x="124" y="206" text-anchor="middle" class="svg-label">Workforce Cost</text>
+      <rect x="268" y="160" width="200" height="88" rx="8" class="node-plain"/>
+      <text x="368" y="184" text-anchor="middle" class="svg-name">Sync service</text>
+      <text x="368" y="201" text-anchor="middle" class="svg-sub">Contract per link</text>
+      <text x="368" y="217" text-anchor="middle" class="svg-sub">Pre- and post-check</text>
+      <text x="368" y="233" text-anchor="middle" class="svg-sub">Publish in one TI</text>
+      <rect x="512" y="56" width="224" height="304" rx="8" class="box-dash"/>
+      <text x="624" y="80" text-anchor="middle" class="svg-name">Finance server</text>
+      <rect x="528" y="100" width="192" height="72" rx="8" class="node-steel"/>
+      <text x="624" y="124" text-anchor="middle" class="svg-name">LND_Workforce</text>
+      <text x="624" y="141" text-anchor="middle" class="svg-sub">Staging: incoming push</text>
+      <text x="624" y="157" text-anchor="middle" class="svg-sub">Published: last good</text>
+      <rect x="528" y="212" width="192" height="44" rx="8" class="node-plain"/><text x="624" y="238" text-anchor="middle" class="svg-label">Opex</text>
+      <rect x="528" y="296" width="192" height="44" rx="8" class="node-plain"/><text x="624" y="322" text-anchor="middle" class="svg-label">P&amp;L</text>
+      <rect x="268" y="296" width="200" height="56" rx="8" class="node-plain"/>
+      <text x="368" y="320" text-anchor="middle" class="svg-name">Hub server</text>
+      <text x="368" y="337" text-anchor="middle" class="svg-sub">Dims and assumptions</text>
+      <g class="edge">
+        <path d="M124 144V178" marker-end="url(#a2)"/>
+        <path d="M208 202H266" marker-end="url(#a2)"/>
+        <path d="M468 166H526" marker-end="url(#a2)"/>
+        <path d="M624 172V210" marker-end="url(#a2)"/>
+        <path d="M624 256V294" marker-end="url(#a2)"/>
+      </g>
+      <g class="edge-dash"><path d="M268 324H226" marker-end="url(#a2)"/><path d="M468 324H510" marker-end="url(#a2)"/></g>
+      <text x="632" y="196" class="svg-sub">reads Published</text>
+      <text x="380" y="388" text-anchor="middle" class="svg-sub">Only the sync writes LND_Workforce; working cubes read Published via DB()</text>
+    </svg>
+  </figure>
+
+  <figure class="fig">
+    <svg viewBox="0 0 760 256" role="img" aria-label="A failed check stops the sync; users keep the last good data">
+      <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#57534e"/></marker></defs>
+      <text x="24" y="28" class="svg-title">A failed check stops the sync; users keep the last good data</text>
+      <rect x="38" y="80" width="124" height="48" rx="8" class="node-plain"/><text x="100" y="108" text-anchor="middle" class="svg-label">Pre-check</text>
+      <rect x="178" y="80" width="124" height="48" rx="8" class="node-plain"/><text x="240" y="108" text-anchor="middle" class="svg-label">Load Staging</text>
+      <rect x="318" y="80" width="124" height="48" rx="8" class="node-plain"/><text x="380" y="108" text-anchor="middle" class="svg-label">Post-check</text>
+      <rect x="458" y="80" width="124" height="48" rx="8" class="node-steel"/><text x="520" y="108" text-anchor="middle" class="svg-name">Publish</text>
+      <rect x="598" y="80" width="124" height="48" rx="8" class="node-plain"/><text x="660" y="108" text-anchor="middle" class="svg-label">Stamp time</text>
+      <rect x="38" y="176" width="124" height="56" rx="8" class="node-red"/>
+      <text x="100" y="200" text-anchor="middle" class="svg-name">Stop, alert</text>
+      <text x="100" y="217" text-anchor="middle" class="svg-sub">Nothing loaded</text>
+      <rect x="318" y="176" width="124" height="56" rx="8" class="node-red"/>
+      <text x="380" y="200" text-anchor="middle" class="svg-name">Stop, alert</text>
+      <text x="380" y="217" text-anchor="middle" class="svg-sub">Keep last good</text>
+      <g class="edge">
+        <path d="M162 104H176" marker-end="url(#a3)"/>
+        <path d="M302 104H316" marker-end="url(#a3)"/>
+        <path d="M442 104H456" marker-end="url(#a3)"/>
+        <path d="M582 104H596" marker-end="url(#a3)"/>
+        <path d="M100 128V174" marker-end="url(#a3)"/>
+        <path d="M380 128V174" marker-end="url(#a3)"/>
+      </g>
+      <text x="108" y="156" class="svg-sub">fail</text>
+      <text x="388" y="156" class="svg-sub">fail</text>
+    </svg>
+  </figure>
+
+  <p>If either check fails, the sync stops and users keep the last good data. The checks run as code, so the result is the same every time.</p>
+</section>
+
+<section id="s4">
+  <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Pros and cons</h2></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Pros</th><th>Cons</th></tr></thead>
+    <tbody>
+      <tr><td>Each module is deployed, tested, tuned, backed up and secured on its own</td><td>No live what-if across modules. Each module shows its own P&amp;L impact; the full P&amp;L catches up on the next sync</td></tr>
+      <tr><td>Simpler to work on: you see only that module's cubes, dimensions and processes</td><td>Combined reports are built from landing cubes in the receiving server</td></tr>
+      <tr><td>Cheaper testing: one small Dev/Test server per module, not a full copy of the model</td><td>More scheduled jobs to run and monitor</td></tr>
+      <tr><td>AI can work on one module without risk to the others</td><td>The sync service needs somewhere to run, inside TM1 or outside it</td></tr>
+      <tr><td>Sensitive data, such as payroll, sits in its own server</td><td>Users and security are set up on each server</td></tr>
+      <tr><td>Every sync is logged: what moved, when, and from where</td><td>Tracing a number back to its detail means opening a view on the source server. A Source dimension shows which module it came from</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="s5">
+  <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Where this lands</h2></div>
+  <div class="callout note"><p><b>Not a recommendation.</b> This is an option worth thinking through. TM1 has always been one server; with v12 and AI, it may not have to be.</p></div>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="foot-inner">
+    <div>
+      <div class="foot-mark">falcon<b>bi</b></div>
+      <p>One Big Server? Rethinking TM1 architecture — discussion.</p>
+      <span class="license">CC BY 4.0 — attribution required</span>
+    </div>
+    <div class="foot-meta">
+      Architecture · IBM Planning Analytics<br>
+      © 2026 falconbi
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

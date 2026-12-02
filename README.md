@@ -12,6 +12,9 @@ Published via GitHub Pages: **https://falconbi.github.io/articles/**
 - **[Cost Apportionment in Pigment — a five-stage engine](https://falconbi.github.io/articles/cost-apportionment.html)** — full technical reference: dimension model, transaction lists, five-stage chain (including reciprocal settlements), control layer, boards, and data flow in Pigment.
 - **[Activity Based Cost Apportionment in TM1](https://falconbi.github.io/tm1_apportionment/)** — full TM1 implementation: 10-cube data model, five-stage chain (TM1 rules + Python reciprocal iteration), VAL validation gate, and RC reconciliation checks.
 
+### Architecture
+- **[One Big Server? Rethinking TM1 architecture](https://falconbi.github.io/articles/tm1-server-per-module/)** — a discussion, not a recommendation: one TM1 server per module, linked by simple contracts. Why TM1 has been one server, what v12 and AI change, how it could work, and the pros and cons. With diagrams.
+
 ### Deployment
 - **[Shipping a TM1 change: change sets, releases and drift](https://falconbi.github.io/articles/shipping-tm1-changes/)** — the operating model: personal change sets, one release at a time, the catch-up exception, what goes into a release, the deployment wizard, and drift. With diagrams.
 - **[When PROD drifts: baselines, reseed and recovery](https://falconbi.github.io/articles/deploy-drift-recovery/)** — what drift means, why reseed does not clear it, how baselines differ from the last received version, and the two ways to recover.
